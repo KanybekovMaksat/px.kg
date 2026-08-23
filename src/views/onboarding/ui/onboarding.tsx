@@ -5,6 +5,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Camera, Check, FileSpreadsheet, Instagram, Plus, QrCode } from "lucide-react";
 import { routes } from "@/shared/config/routes";
+import { PHONE_CC } from "@/shared/config/env";
+import { requestPhoneOtp, verifyPhoneOtp } from "@/features/auth";
 import { cn } from "@/shared/lib/cn";
 import { Screen, StickyBar } from "@/shared/ui/screen";
 import { Button } from "@/shared/ui/button";
@@ -40,9 +42,42 @@ export function Onboarding() {
   const [code, setCode] = useState("");
   const [addr, setAddr] = useState("aigul");
   const [name, setName] = useState("Aigul Flowers");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [devCode, setDevCode] = useState<string | null>(null);
 
   const go = (s: Step) => setStep(s);
   const wizardStep = stepIndex[step];
+
+  const fullPhone = `${PHONE_CC}${phone.replace(/\D/g, "")}`;
+
+  async function onRequestCode() {
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await requestPhoneOtp(fullPhone);
+      setDevCode(res.devCode ?? null);
+      if (res.devCode) setCode(res.devCode);
+      go("code");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Не удалось отправить код");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function onVerifyCode() {
+    setError(null);
+    setLoading(true);
+    try {
+      await verifyPhoneOtp(fullPhone, code);
+      go("type");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Неверный код");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <Screen>
@@ -67,24 +102,25 @@ export function Onboarding() {
           <Label className="mt-8">Номер телефона</Label>
           <div className="flex items-center gap-2">
             <span className="grid h-[58px] place-items-center rounded-2xl border border-ink px-4 text-lg font-semibold text-ink-500">
-              +996
+              {PHONE_CC}
             </span>
             <Input
               autoFocus
               inputMode="numeric"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 12))}
               placeholder="555 12 34 56"
               className="h-[58px] border-ink text-lg"
             />
           </div>
+          {error && <p className="mt-3 text-sm font-medium text-danger">{error}</p>}
           <Button
             size="lg"
             className="mt-4"
-            disabled={phone.replace(/\D/g, "").length < 9}
-            onClick={() => go("code")}
+            disabled={phone.replace(/\D/g, "").length < 9 || loading}
+            onClick={onRequestCode}
           >
-            Получить код
+            {loading ? "Отправляем…" : "Получить код"}
           </Button>
           <p className="mt-5 text-center text-xs leading-relaxed text-ink-400">
             Нажимая кнопку, вы принимаете Пользовательское соглашение и Политику
@@ -96,17 +132,17 @@ export function Onboarding() {
       {step === "code" && (
         <div className="px-6 py-10">
           <BackLink onClick={() => go("auth")} />
-          <h1 className="text-[26px] font-extrabold tracking-[-0.02em]">Код из SMS</h1>
+          <h1 className="text-[26px] font-extrabold tracking-[-0.02em]">Код из WhatsApp</h1>
           <p className="mt-2 text-[15px] text-ink-500">
-            Отправили на +996 {phone || "555 12 34 56"}
+            Отправили на {PHONE_CC} {phone || "555 12 34 56"}
           </p>
           <div className="relative mt-7">
-            <div className="flex gap-2.5">
-              {[0, 1, 2, 3].map((i) => (
+            <div className="flex gap-2">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
                 <div
                   key={i}
                   className={cn(
-                    "grid h-16 flex-1 place-items-center rounded-2xl text-[26px] font-bold",
+                    "grid h-14 flex-1 place-items-center rounded-2xl text-[22px] font-bold",
                     code.length === i
                       ? "border-2 border-brand text-ink"
                       : "border border-line bg-line-soft",
@@ -119,21 +155,32 @@ export function Onboarding() {
             <input
               autoFocus
               inputMode="numeric"
-              maxLength={4}
+              autoComplete="one-time-code"
+              maxLength={6}
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
               className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-              aria-label="Код из SMS"
+              aria-label="Код из WhatsApp"
             />
           </div>
-          <div className="mt-4 text-[13px] text-ink-400">Новый код через 00:42</div>
+          {devCode && (
+            <div className="mt-3 text-[13px] text-ink-400">DEV: код {devCode}</div>
+          )}
+          {error && <p className="mt-3 text-sm font-medium text-danger">{error}</p>}
+          <button
+            onClick={onRequestCode}
+            disabled={loading}
+            className="mt-4 text-[13px] text-ink-400 disabled:opacity-50"
+          >
+            Отправить код повторно
+          </button>
           <Button
             size="lg"
-            className="mt-7"
-            disabled={code.length < 4}
-            onClick={() => go("type")}
+            className="mt-6"
+            disabled={code.length < 6 || loading}
+            onClick={onVerifyCode}
           >
-            Подтвердить
+            {loading ? "Проверяем…" : "Подтвердить"}
           </Button>
         </div>
       )}

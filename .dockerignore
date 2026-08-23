@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+build
+.git
+.gitignore
+npm-debug.log*
+*.log
+.DS_Store
+Dockerfile
+.dockerignore
+docker-compose.front.yml
+README.md
+.env
+.env*.local
+tsconfig.tsbuildinfo
+# NOTE: .env.production is intentionally NOT ignored — Next bakes NEXT_PUBLIC_* from it at build.

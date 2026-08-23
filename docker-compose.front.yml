@@ -1,0 +1,32 @@
+# px.kg marketplace frontend (Next.js) — isolated deployment on the SHARED host.
+#   * compose project `pxkg-front` → container/network namespaced pxkg-front-*
+#   * publishes ONLY on 127.0.0.1:18081 (host nginx proxies px.kg → here)
+#   * separate from the backend stack (project `pxkg`) and from toybox — nothing shared
+# Bring up: docker compose -f docker-compose.front.yml up -d --build
+name: pxkg-front
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: pxkg-front:latest
+    container_name: pxkg-front-app
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: '1'
+    ports:
+      - '127.0.0.1:18081:3000' # host nginx → Next app
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
