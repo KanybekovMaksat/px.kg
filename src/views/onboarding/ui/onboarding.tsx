@@ -81,10 +81,12 @@ export function Onboarding() {
 
   return (
     <Screen>
-      {/* Progress bar for the multi-step part */}
-      {["type", "addr", "about", "fill"].includes(step) && (
+      {/* Progress bar for the multi-step part.
+          The "fill" (Добавим товары) step is temporarily hidden — products are
+          added manually later — so the wizard is 3 steps: type → addr → about. */}
+      {["type", "addr", "about"].includes(step) && (
         <div className="px-5 pb-1 pt-5">
-          <StepDots total={4} current={wizardStep} />
+          <StepDots total={3} current={wizardStep} />
         </div>
       )}
 
@@ -255,6 +257,8 @@ export function Onboarding() {
           <Button size="lg" className="mt-6" onClick={() => go("about")}>
             Занять адрес
           </Button>
+          {/* NOTE: next step is "about", then straight to "done" — the "fill"
+              (Добавим товары) step is hidden for now (see below). */}
         </div>
       )}
 
@@ -287,11 +291,11 @@ export function Onboarding() {
               <Textarea placeholder="Букеты и композиции, доставка по Бишкеку" />
             </div>
           </div>
-          <Button size="lg" className="mt-6" onClick={() => go("fill")}>
+          <Button size="lg" className="mt-6" onClick={() => go("done")}>
             Далее
           </Button>
           <button
-            onClick={() => go("fill")}
+            onClick={() => go("done")}
             className="mt-2 grid h-12 w-full place-items-center text-[15px] font-medium text-ink-500"
           >
             Пропустить

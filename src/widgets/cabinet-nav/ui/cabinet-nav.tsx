@@ -7,7 +7,6 @@ import {
   CalendarDays,
   ClipboardList,
   LayoutGrid,
-  LineChart,
   Store,
 } from "lucide-react";
 import { routes } from "@/shared/config/routes";
@@ -21,7 +20,8 @@ const TABS = [
   { href: routes.cabinet, label: "Каталог", Icon: LayoutGrid, match: /^\/cabinet(\/catalog)?$/ },
   { href: routes.cabinetOrders, label: "Заказы", Icon: ClipboardList, match: /^\/cabinet\/orders/ },
   { href: routes.cabinetSettings, label: "Витрина", Icon: Store, match: /^\/cabinet\/(settings|tariff)/ },
-  { href: routes.cabinetAnalytics, label: "Аналитика", Icon: LineChart, match: /^\/cabinet\/(analytics|finance)/ },
+  // Аналитика — временно скрыта (вернём позже вместе с бэкендом аналитики).
+  // { href: routes.cabinetAnalytics, label: "Аналитика", Icon: LineChart, match: /^\/cabinet\/(analytics|finance)/ },
   { href: routes.cabinetSchedule, label: "Расписание", Icon: CalendarDays, match: /^\/cabinet\/schedule/ },
 ];
 

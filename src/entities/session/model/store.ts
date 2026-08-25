@@ -8,6 +8,13 @@ interface SessionState {
   accessToken: string | null;
   refreshToken: string | null;
   user: SessionUser | null;
+  /**
+   * True once the persisted session has been read back from localStorage.
+   * Route guards must wait for this before deciding a user is signed out —
+   * otherwise a page reload briefly sees null tokens and bounces to /login.
+   */
+  hasHydrated: boolean;
+  setHasHydrated: (v: boolean) => void;
   /** Set the full session after a successful login/refresh. */
   setSession: (data: {
     accessToken: string;
@@ -26,6 +33,8 @@ export const useSession = create<SessionState>()(
       accessToken: null,
       refreshToken: null,
       user: null,
+      hasHydrated: false,
+      setHasHydrated: (v) => set({ hasHydrated: v }),
       setSession: ({ accessToken, refreshToken, user }) =>
         set((s) => ({
           accessToken,
@@ -39,6 +48,15 @@ export const useSession = create<SessionState>()(
     {
       name: "px-session",
       storage: createJSONStorage(() => localStorage),
+      // Never persist the hydration flag — it must start false on every load.
+      partialize: (s) => ({
+        accessToken: s.accessToken,
+        refreshToken: s.refreshToken,
+        user: s.user,
+      }),
+      onRehydrateStorage: () => (state) => {
+        state?.setHasHydrated(true);
+      },
     },
   ),
 );

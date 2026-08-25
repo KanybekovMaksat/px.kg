@@ -3,23 +3,28 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/entities/session";
-import { useMounted } from "@/shared/lib/use-mounted";
 import { routes } from "@/shared/config/routes";
 
 /**
- * Client-side route guard. Redirects to /login when there is no session.
- * Returns whether the session is ready to render protected content.
+ * Client-side route guard. Redirects to /login only once the persisted session
+ * has been rehydrated from localStorage — otherwise a page reload sees null
+ * tokens for a tick and wrongly bounces a signed-in user to /login.
+ *
+ * A present refreshToken counts as "signed in" even if the access token is
+ * missing/expired: apiRequest transparently refreshes on the first 401.
  */
 export function useRequireAuth(): { ready: boolean } {
   const router = useRouter();
-  const mounted = useMounted();
+  const hasHydrated = useSession((s) => s.hasHydrated);
   const accessToken = useSession((s) => s.accessToken);
+  const refreshToken = useSession((s) => s.refreshToken);
+  const authed = !!accessToken || !!refreshToken;
 
   useEffect(() => {
-    if (mounted && !accessToken) {
+    if (hasHydrated && !authed) {
       router.replace(routes.login);
     }
-  }, [mounted, accessToken, router]);
+  }, [hasHydrated, authed, router]);
 
-  return { ready: mounted && !!accessToken };
+  return { ready: hasHydrated && authed };
 }
