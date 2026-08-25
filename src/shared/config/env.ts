@@ -4,10 +4,13 @@
  * even if an env var is missing, but prefer setting them explicitly.
  */
 
-/** Backend REST base, e.g. https://px.bashtup.com/api/v1 */
+/**
+ * Backend REST base. Defaults to the same-origin path `/api/v1` so the app
+ * works on the apex (px.kg) and every shop subdomain (*.px.kg) without CORS —
+ * nginx proxies /api/ → the backend. Override with an absolute URL if needed.
+ */
 export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") ||
-  "https://px.bashtup.com/api/v1";
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") || "/api/v1";
 
 /** Google Identity Services OAuth 2.0 Web client id (shared with backend). */
 export const GOOGLE_CLIENT_ID =
