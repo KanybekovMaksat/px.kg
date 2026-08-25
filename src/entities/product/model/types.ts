@@ -27,6 +27,10 @@ export interface Product {
   sizes?: ProductSize[];
   colors?: ProductColor[];
   attributes?: ProductAttr[];
+  /** Main photo URL (real products); when absent the card falls back to `tint`. */
+  image?: string;
+  /** All photo URLs (gallery). */
+  images?: string[];
   /** Small meta line (e.g. size + colour) for cart rows. */
   views?: number;
 }

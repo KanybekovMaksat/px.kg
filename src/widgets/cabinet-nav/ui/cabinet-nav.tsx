@@ -10,27 +10,32 @@ import {
   Store,
 } from "lucide-react";
 import { routes } from "@/shared/config/routes";
+import { useMyShop } from "@/entities/shop";
 import { cn } from "@/shared/lib/cn";
 
-// Tab order mirrors the prototype's cabinet tab bar
-// (px.kg Prototype.dc.html): Каталог → Заказы → Витрина → Аналитика → …
-// The prototype's 5th slot is "Ещё"; here it stays "Расписание" — the app's
-// extra cabinet section the prototype nests under Каталог — so it isn't orphaned.
-const TABS = [
-  { href: routes.cabinet, label: "Каталог", Icon: LayoutGrid, match: /^\/cabinet(\/catalog)?$/ },
-  { href: routes.cabinetOrders, label: "Заказы", Icon: ClipboardList, match: /^\/cabinet\/orders/ },
-  { href: routes.cabinetSettings, label: "Витрина", Icon: Store, match: /^\/cabinet\/(settings|tariff)/ },
-  // Аналитика — временно скрыта (вернём позже вместе с бэкендом аналитики).
-  // { href: routes.cabinetAnalytics, label: "Аналитика", Icon: LineChart, match: /^\/cabinet\/(analytics|finance)/ },
-  { href: routes.cabinetSchedule, label: "Расписание", Icon: CalendarDays, match: /^\/cabinet\/schedule/ },
-];
+type Tab = { href: string; label: string; Icon: typeof LayoutGrid; match: RegExp };
+
+const CATALOG: Tab = { href: routes.cabinet, label: "Каталог", Icon: LayoutGrid, match: /^\/cabinet(\/catalog)?$/ };
+const ORDERS: Tab = { href: routes.cabinetOrders, label: "Заказы", Icon: ClipboardList, match: /^\/cabinet\/orders/ };
+const STOREFRONT: Tab = { href: routes.cabinetSettings, label: "Витрина", Icon: Store, match: /^\/cabinet\/(settings|tariff)/ };
+const SCHEDULE: Tab = { href: routes.cabinetSchedule, label: "Расписание", Icon: CalendarDays, match: /^\/cabinet\/schedule/ };
+// Аналитика — временно скрыта (вернём вместе с бэкендом аналитики).
 
 export function CabinetNav() {
   const pathname = usePathname();
+  const vertical = useMyShop((s) => s.shop?.vertical);
+
+  // Bottom nav depends on the business type: goods (retail) sells products and
+  // has no booking calendar; services/expert add Расписание.
+  const tabs: Tab[] =
+    vertical === "services" || vertical === "expert"
+      ? [CATALOG, ORDERS, STOREFRONT, SCHEDULE]
+      : [CATALOG, ORDERS, STOREFRONT];
+
   return (
     <nav className="flex-none border-t border-line bg-white/95 px-1 backdrop-blur safe-bottom">
       <div className="flex">
-        {TABS.map(({ href, label, Icon, match }) => {
+        {tabs.map(({ href, label, Icon, match }) => {
           const active = match.test(pathname);
           return (
             <Link

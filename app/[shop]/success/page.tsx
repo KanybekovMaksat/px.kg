@@ -1,11 +1,7 @@
-import { notFound } from "next/navigation";
-import { OrderSuccess } from "@/views/order-success";
-import { getShop } from "@/entities/shop";
+import { OrderSuccessLoader } from "@/views/order-success";
 
-export const metadata = { title: "Заказ отправлен" };
+export const metadata = { title: "Заказ отправлен · px.kg" };
 
 export default function SuccessPage({ params }: { params: { shop: string } }) {
-  const shop = getShop(params.shop);
-  if (!shop) notFound();
-  return <OrderSuccess shop={shop} />;
+  return <OrderSuccessLoader slug={params.shop} />;
 }

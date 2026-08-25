@@ -10,15 +10,26 @@ import {
   ProductCard,
   categoriesForShop,
   productsByShop,
+  type Product,
+  type ShopCategory,
 } from "@/entities/product";
 import { ShopHero, ShopInfoCard } from "@/widgets/shop-hero";
 import { CartBar } from "@/features/cart";
 
-export function RetailStorefront({ shop }: { shop: Shop }) {
-  const categories = categoriesForShop(shop.slug);
-  const all = productsByShop(shop.slug);
+export function RetailStorefront({
+  shop,
+  items,
+  categories: categoriesProp,
+}: {
+  shop: Shop;
+  /** Real products from the backend; falls back to mock for demo shops. */
+  items?: Product[];
+  categories?: ShopCategory[];
+}) {
+  const categories = categoriesProp ?? categoriesForShop(shop.slug);
+  const all = items ?? productsByShop(shop.slug);
   const [active, setActive] = useState("all");
-  const items = active === "all" ? all : all.filter((p) => p.category === active);
+  const visible = active === "all" ? all : all.filter((p) => p.category === active);
 
   return (
     <Screen bottom={<CartBar shop={shop.slug} />}>
@@ -32,9 +43,9 @@ export function RetailStorefront({ shop }: { shop: Shop }) {
         ))}
       </div>
 
-      {items.length > 0 ? (
+      {visible.length > 0 ? (
         <div className="grid grid-cols-2 gap-3 px-4">
-          {items.map((p) => (
+          {visible.map((p) => (
             <ProductCard
               key={p.id}
               product={p}

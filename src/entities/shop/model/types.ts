@@ -20,4 +20,6 @@ export interface Shop {
   phone: string;
   open: boolean;
   itemsCount: number;
+  /** Optional logo URL for real (backend) shops. */
+  logoUrl?: string;
 }

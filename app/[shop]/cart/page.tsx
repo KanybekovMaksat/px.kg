@@ -1,11 +1,7 @@
-import { notFound } from "next/navigation";
-import { CartView } from "@/views/cart";
-import { getShop } from "@/entities/shop";
+import { CartViewLoader } from "@/views/cart";
 
-export const metadata = { title: "Корзина" };
+export const metadata = { title: "Корзина · px.kg" };
 
 export default function CartPage({ params }: { params: { shop: string } }) {
-  const shop = getShop(params.shop);
-  if (!shop) notFound();
-  return <CartView shop={shop} />;
+  return <CartViewLoader slug={params.shop} />;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Image as ImageIcon, X } from "lucide-react";
 import { routes } from "@/shared/config/routes";
@@ -12,122 +12,163 @@ import { Input } from "@/shared/ui/input";
 import { Textarea } from "@/shared/ui/textarea";
 import { Label } from "@/shared/ui/label";
 import { Switch } from "@/shared/ui/switch";
-
-const CATEGORIES = ["Букеты", "Композиции", "Шары", "Подарки"];
+import { Spinner } from "@/shared/ui/misc";
+import { uploadImage } from "@/shared/api/upload";
+import { useMyShop } from "@/entities/shop";
+import { createItem, createCategory, listCategories, type ApiCategory } from "@/entities/product";
 
 export function ProductEditor() {
   const router = useRouter();
+  const shop = useMyShop((s) => s.shop);
+
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
-  const [category, setCategory] = useState(CATEGORIES[0]);
   const [desc, setDesc] = useState("");
   const [inStock, setInStock] = useState(true);
+  const [categories, setCategories] = useState<ApiCategory[]>([]);
+  const [categoryId, setCategoryId] = useState<string>("");
+  const [newCategory, setNewCategory] = useState("");
 
-  const save = () => router.push(routes.cabinet);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!shop) return;
+    listCategories(shop.id).then(setCategories).catch(() => {});
+  }, [shop]);
+
+  async function onFiles(files: FileList | null) {
+    if (!files?.length) return;
+    setError(null);
+    const list = Array.from(files);
+    setUploading((n) => n + list.length);
+    for (const file of list) {
+      try {
+        const { url } = await uploadImage(file);
+        setPhotos((p) => [...p, url]);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Не удалось загрузить фото");
+      } finally {
+        setUploading((n) => Math.max(0, n - 1));
+      }
+    }
+  }
+
+  async function save() {
+    if (!shop || !name.trim()) return;
+    setSaving(true);
+    setError(null);
+    try {
+      let catId = categoryId || undefined;
+      const newCat = newCategory.trim();
+      if (newCat) {
+        const created = await createCategory(shop.id, newCat);
+        catId = created.id;
+      }
+      await createItem(shop.id, {
+        title: name.trim(),
+        price: price ? Number(price.replace(/\s/g, "")) : undefined,
+        priceType: price ? "fixed" : "on_request",
+        inStock,
+        categoryId: catId,
+        description: desc.trim() || undefined,
+        media: photos.map((url) => ({ url })),
+      });
+      router.push(routes.cabinet);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Не удалось сохранить товар");
+      setSaving(false);
+    }
+  }
 
   return (
     <Screen
-      header={
-        <TopBar
-          title="Новая позиция"
-          backHref={routes.cabinet}
-          right={
-            <span className="text-xs font-semibold text-success">
-              Черновик сохранён
-            </span>
-          }
-        />
-      }
+      header={<TopBar title="Новая позиция" backHref={routes.cabinet} />}
       bottom={
         <StickyBar>
-          <Button size="md" onClick={save} disabled={!name || !price}>
-            Сохранить
+          <Button size="md" onClick={save} disabled={!name.trim() || saving || uploading > 0}>
+            {saving ? "Сохраняем…" : uploading > 0 ? "Ждём фото…" : "Сохранить"}
           </Button>
         </StickyBar>
       }
     >
       <div className="p-4">
-        {/* Photo actions */}
         <div className="flex gap-2.5">
-          <button className="flex h-[104px] flex-1 flex-col items-center justify-center gap-2 rounded-[18px] bg-brand text-[15px] font-semibold text-white">
-            <Camera className="h-6 w-6" />
-            Сделать фото
+          <button onClick={() => cameraRef.current?.click()}
+            className="flex h-[104px] flex-1 flex-col items-center justify-center gap-2 rounded-[18px] bg-brand text-[15px] font-semibold text-white">
+            <Camera className="h-6 w-6" /> Сделать фото
           </button>
-          <button className="flex h-[104px] flex-1 flex-col items-center justify-center gap-2 rounded-[18px] bg-line-soft text-[15px] font-semibold">
-            <ImageIcon className="h-6 w-6" />
-            Из галереи
+          <button onClick={() => galleryRef.current?.click()}
+            className="flex h-[104px] flex-1 flex-col items-center justify-center gap-2 rounded-[18px] bg-line-soft text-[15px] font-semibold">
+            <ImageIcon className="h-6 w-6" /> Из галереи
           </button>
         </div>
+        <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden
+          onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
+        <input ref={galleryRef} type="file" accept="image/*" multiple hidden
+          onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
 
-        {/* Photo tiles: uploaded / loading / error, matching the prototype */}
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-[#fce7f3]">
-            <span className="absolute left-1.5 top-1.5 rounded-pill bg-ink/70 px-2 py-1 text-[10px] font-semibold text-white">
-              Главное
-            </span>
-            <button className="absolute right-1.5 top-1.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-ink/60 text-white">
-              <X className="h-3 w-3" />
-            </button>
+        {(photos.length > 0 || uploading > 0) && (
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {photos.map((url, i) => (
+              <div key={url} className="relative aspect-[3/4] overflow-hidden rounded-xl bg-line-soft">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt="" className="h-full w-full object-cover" />
+                {i === 0 && (
+                  <span className="absolute left-1.5 top-1.5 rounded-pill bg-ink/70 px-2 py-1 text-[10px] font-semibold text-white">
+                    Главное
+                  </span>
+                )}
+                <button onClick={() => setPhotos((p) => p.filter((u) => u !== url))}
+                  className="absolute right-1.5 top-1.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-ink/60 text-white">
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+            {Array.from({ length: uploading }).map((_, i) => (
+              <div key={`up-${i}`} className="grid aspect-[3/4] place-items-center rounded-xl bg-line-soft">
+                <Spinner />
+              </div>
+            ))}
           </div>
-          <div className="relative grid aspect-[3/4] place-items-center overflow-hidden rounded-xl px-shim">
-            <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-line border-t-brand" />
-            <div className="absolute inset-x-1.5 bottom-1.5 h-1 rounded-full bg-line">
-              <div className="h-full w-3/5 rounded-full bg-brand" />
-            </div>
-          </div>
-          <div className="flex aspect-[3/4] flex-col items-center justify-center gap-1.5 rounded-xl border border-danger-line bg-danger-soft p-2 text-center">
-            <div className="text-lg text-danger">!</div>
-            <div className="text-[10px] font-semibold leading-tight text-danger">
-              Файл больше 10 МБ
-            </div>
-            <button className="text-[10px] text-ink-500">Повторить</button>
-          </div>
-        </div>
+        )}
 
-        {/* Fields */}
         <div className="mt-6 flex flex-col gap-4">
           <div>
             <Label htmlFor="pe-name">Название</Label>
-            <Input
-              id="pe-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Букет «Пионы 15»"
-            />
+            <Input id="pe-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Букет «Пионы 15»" />
           </div>
           <div className="flex gap-3">
             <div className="flex-1">
               <Label htmlFor="pe-price">Цена, сом</Label>
-              <Input
-                id="pe-price"
-                inputMode="numeric"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                placeholder="4 500"
-              />
+              <Input id="pe-price" inputMode="numeric" value={price}
+                onChange={(e) => setPrice(e.target.value.replace(/[^\d\s]/g, ""))} placeholder="4500" />
             </div>
             <div className="flex-1">
               <Label htmlFor="pe-cat">Категория</Label>
-              <select
-                id="pe-cat"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="h-[54px] w-full rounded-2xl border border-line bg-white px-4 text-base font-medium outline-none"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c}>{c}</option>
+              <select id="pe-cat" value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="h-[54px] w-full rounded-2xl border border-line bg-white px-4 text-base font-medium outline-none">
+                <option value="">Без категории</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.title}</option>
                 ))}
               </select>
             </div>
           </div>
           <div>
+            <Label htmlFor="pe-newcat">Новая категория</Label>
+            <Input id="pe-newcat" value={newCategory} onChange={(e) => setNewCategory(e.target.value)}
+              placeholder="Например, Букеты (необязательно)" />
+          </div>
+          <div>
             <Label htmlFor="pe-desc">Описание</Label>
-            <Textarea
-              id="pe-desc"
-              value={desc}
-              onChange={(e) => setDesc(e.target.value)}
-              placeholder="Необязательно"
-            />
+            <Textarea id="pe-desc" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Необязательно" />
           </div>
           <div className="flex items-center justify-between rounded-2xl border border-line px-4 py-3.5">
             <div>
@@ -136,6 +177,7 @@ export function ProductEditor() {
             </div>
             <Switch checked={inStock} onCheckedChange={setInStock} />
           </div>
+          {error && <p className="text-sm font-medium text-danger">{error}</p>}
         </div>
       </div>
     </Screen>

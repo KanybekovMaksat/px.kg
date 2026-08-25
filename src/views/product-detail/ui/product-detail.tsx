@@ -1,19 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { routes } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/cn";
 import { formatSom } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { Tint } from "@/shared/ui/tint";
-import { Badge } from "@/shared/ui/badge";
-import { QtyStepper } from "@/shared/ui/misc";
+import { QtyStepper, Spinner } from "@/shared/ui/misc";
 import { StickyBar } from "@/shared/ui/screen";
-import { type Product } from "@/entities/product";
-import { type Shop } from "@/entities/shop";
+import { getStorefront, getProduct, type Product } from "@/entities/product";
+import { getShop, type Shop } from "@/entities/shop";
 import { useCart } from "@/features/cart";
 
 export function ProductDetail({ shop, product }: { shop: Shop; product: Product }) {
@@ -54,7 +53,15 @@ export function ProductDetail({ shop, product }: { shop: Shop; product: Product 
     <div className="flex min-h-0 flex-1 flex-col">
       <main className="relative flex-1 overflow-y-auto no-scrollbar pb-2">
         {/* Image */}
-        <Tint tint={product.tint} className="aspect-[4/5]">
+        <Tint tint={product.tint} className="aspect-[4/5] overflow-hidden">
+          {product.image && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={product.image}
+              alt={product.name}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          )}
           <button
             onClick={() => router.push(routes.shop(shop.slug))}
             aria-label="Назад"
@@ -219,4 +226,59 @@ export function ProductDetail({ shop, product }: { shop: Shop; product: Product 
       </StickyBar>
     </div>
   );
+}
+
+/**
+ * Client loader for /[shop]/p/[id]: fetches the real product from the backend
+ * storefront (falls back to demo mock data), then renders ProductDetail.
+ */
+export function ProductDetailLoader({ slug, id }: { slug: string; id: string }) {
+  const router = useRouter();
+  const [state, setState] = useState<
+    { kind: "loading" } | { kind: "ready"; shop: Shop; product: Product } | { kind: "notfound" }
+  >({ kind: "loading" });
+
+  useEffect(() => {
+    let alive = true;
+    setState({ kind: "loading" });
+    getStorefront(slug)
+      .then((data) => {
+        if (!alive) return;
+        const product = data.items.find((p) => p.id === id);
+        setState(product ? { kind: "ready", shop: data.shop, product } : { kind: "notfound" });
+      })
+      .catch(() => {
+        // demo mock fallback
+        const shop = getShop(slug);
+        const product = getProduct(id);
+        if (!alive) return;
+        setState(
+          shop && product && product.shop === shop.slug
+            ? { kind: "ready", shop, product }
+            : { kind: "notfound" },
+        );
+      });
+    return () => {
+      alive = false;
+    };
+  }, [slug, id]);
+
+  if (state.kind === "loading") {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  }
+  if (state.kind === "notfound") {
+    return (
+      <div className="flex min-h-[70vh] flex-col items-center justify-center px-8 text-center">
+        <div className="text-lg font-bold">Товар не найден</div>
+        <button onClick={() => router.push(routes.shop(slug))} className="mt-4 text-[15px] font-semibold text-brand">
+          Вернуться в витрину
+        </button>
+      </div>
+    );
+  }
+  return <ProductDetail shop={state.shop} product={state.product} />;
 }
